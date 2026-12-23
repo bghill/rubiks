@@ -5,9 +5,9 @@ description = "Desktop Rubik's Cube visualizer with a 3D view, flat net and repl
 readme = "README.md"
 license = "GPL-3.0-only"
 license-files = ["LICENSE"]
-requires-python = ">=3.14"
+requires-python = ">=3.10"
 dependencies = [
-    "pyside6>=6.12.0",
+    "pyside6>=6.12.1",
 ]
 
 [dependency-groups]

@@ -14,7 +14,7 @@ A small desktop app for thinking about Rubik's Cubes, built with PySide6.
 
 ## Requirements
 
-- Python 3.14 or newer
+- Python 3.10 or newer
 - [uv](https://docs.astral.sh/uv/)
 
 ## Run
