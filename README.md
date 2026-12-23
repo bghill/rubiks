@@ -4,6 +4,14 @@ A small desktop app for thinking about Rubik's Cubes, built with PySide6.
 
 ![The app showing the 3D cube, the flat net and the move list](docs/screenshot.png)
 
+## Why
+I personally like creating Rubik's solver algorithms without looking up what others
+have done before. This helps me track effects of moves without worrying about
+writing things down.
+
+Rubik's cubes and other shapes are great for thinking about graph theory and group
+theory problems.
+
 ## Features
 
 - 3D cube view with animated turns, orbiting and zoom
