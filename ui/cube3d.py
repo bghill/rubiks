@@ -5,8 +5,8 @@ from PySide6.QtCore import QEasingCurve, QPointF, QVariantAnimation, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import QWidget
 
-from cube.model import Cube, MOVE_SPEC, mat_vec, move_for, move_rotation
-from cube.notation import Move
+from cube.model import Cube, LAYERS, mat_vec, move_for, move_rotation
+from cube.notation import FACES, ROTATIONS, SLICES, Move
 from .colors import STICKER_COLORS
 
 CAMERA_DIST = 9.0
@@ -111,18 +111,19 @@ class CubeView(QWidget):
         V = self._view_matrix()
         f = 1.5 * min(self.width(), self.height()) * self.zoom
         A = None
-        anim_axis = anim_layer = None
+        anim_axis = anim_layers = None
         if self._anim_move is not None:
-            axis, layer, quarters = move_rotation(self._anim_move)
+            axis, layers, quarters = move_rotation(self._anim_move, self.cube.size)
             A = rot_axis(axis, -(1.0 - self._anim_t) * quarters * math.pi / 2)
-            anim_axis, anim_layer = axis, layer
+            anim_axis, anim_layers = axis, layers
         items = []
         self._hits = []
         # The whole cube is 3 units wide at either size.
         edge = 3 / self.cube.size
-        spacing = edge * (self.cube.size - 1) / 2  # cubie centre per unit of position
+        # cubie centre per unit of position
+        spacing = edge * (self.cube.size - 1) / (2 * LAYERS[self.cube.size][-1])
         for ci, c in enumerate(self.cube.cubies):
-            turning = A is not None and (anim_layer is None or c.pos[anim_axis] == anim_layer)
+            turning = A is not None and c.pos[anim_axis] in anim_layers
             sticker_normals = {n: col for n, col in c.stickers}
             for e in [u for u in UNITS] + [tuple(-x for x in u) for u in UNITS]:
                 ax = next(i for i in range(3) if e[i])
@@ -220,13 +221,20 @@ class CubeView(QWidget):
                     best, best_score = t, score
         c = cross(n, best)
         axis = next(i for i in range(3) if c[i])
-        return move_for(axis, pos[axis], c[axis])
+        return move_for(axis, pos[axis], c[axis], self.cube.size)
 
     def keyPressEvent(self, ev):
-        for symbol in MOVE_SPEC:
-            if (ev.key() == getattr(Qt, "Key_" + symbol.upper()) and not self.animating
-                    and self.cube.supports(Move(symbol))):
+        for letter in FACES + SLICES + ROTATIONS:
+            if ev.key() == getattr(Qt, "Key_" + letter.upper()) and not self.animating:
+                symbol = letter
+                if self.cube.size == 4 and letter in FACES:
+                    if ev.modifiers() & Qt.ControlModifier:
+                        symbol = letter + "w"
+                    elif ev.modifiers() & Qt.AltModifier:
+                        symbol = "2" + letter
                 prime = bool(ev.modifiers() & Qt.ShiftModifier)
-                self.userMove.emit(Move(symbol, -1 if prime else 1))
-                return
+                move = Move(symbol, -1 if prime else 1)
+                if self.cube.supports(move):
+                    self.userMove.emit(move)
+                    return
         super().keyPressEvent(ev)

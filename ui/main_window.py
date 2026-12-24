@@ -42,7 +42,8 @@ class MainWindow(QMainWindow):
         self.list = QListWidget()
         self.list.currentRowChanged.connect(self._on_row)
         self.input = QLineEdit()
-        self.input.setPlaceholderText("Type moves, e.g. R U R' U' F2  (Enter)")
+        example = "Rw U 2R' F2" if size == 4 else "R U R' U' F2"
+        self.input.setPlaceholderText(f"Type moves, e.g. {example}  (Enter)")
         self.input.returnPressed.connect(self.run_input)
         self.status = QLabel()
 
@@ -63,7 +64,7 @@ class MainWindow(QMainWindow):
         self.speed.setValue(5)
         self.speed.setToolTip("Animation speed")
         actions = QHBoxLayout()
-        actions.addWidget(btn("Scramble", "Append 20 random moves", self.scramble))
+        actions.addWidget(btn("Scramble", f"Append {self.scramble_length} random moves", self.scramble))
         actions.addWidget(btn("Reset", "Solve the cube and clear the move list", self.reset))
 
         moves_tab = QWidget()
@@ -78,8 +79,9 @@ class MainWindow(QMainWindow):
         lay.addLayout(actions)
         lay.addWidget(self.status)
         keys = "U D L R F B M E S x y z" if size == 3 else "U D L R F B x y z"
+        modifiers = "Shift = prime, Ctrl = wide, Alt = inner layer" if size == 4 else "Shift = prime"
         hint = QLabel("Drag a sticker to turn a layer · drag background or right-drag to orbit · "
-                      f"wheel zooms · keys {keys} (Shift = prime)")
+                      f"wheel zooms · keys {keys} ({modifiers})")
         hint.setWordWrap(True)
         lay.addWidget(hint)
 
@@ -191,11 +193,18 @@ class MainWindow(QMainWindow):
         self.playing = True
         self._pump()
 
+    @property
+    def scramble_length(self) -> int:
+        return 40 if self.session.cube.size == 4 else 20
+
     def scramble(self):
         self._stop()
         last = ""
-        for _ in range(20):
-            f = random.choice([x for x in "UDLRFB" if x != last])
+        choices = list("UDLRFB")
+        if self.session.cube.size == 4:
+            choices += ["Uw", "Rw", "Fw"]  # reaches the inner layers
+        for _ in range(self.scramble_length):
+            f = random.choice([x for x in choices if x != last])
             last = f
             self.pending.append(Move(f, random.choice((1, -1, 2))))
         self.fast = True

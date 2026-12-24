@@ -35,10 +35,21 @@ git clone https://github.com/bghill/rubiks.git
 cd rubiks
 uv run python main.py           # 3x3 cube (default)
 uv run python main.py --size 2  # 2x2 cube
+uv run python main.py --size 4  # 4x4 cube
 ```
 
 On the 2x2 there are no middle layers, so `M E S` moves are not available and
 the sticker graph has 24 stickers on six rings.
+
+The 4x4 has 96 stickers on twelve rings, and adds moves for its inner layers:
+
+| Move | Notation | Keyboard |
+| --- | --- | --- |
+| Two outer layers together | `Rw` | Ctrl + `R` |
+| Inner layer only | `2R` | Alt + `R` |
+
+Dragging an inner sticker turns its inner layer. `M E S` are not available, and
+Scramble makes 40 moves instead of 20.
 
 `uv` installs the dependencies on the first run.
 

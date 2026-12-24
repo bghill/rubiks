@@ -1,11 +1,13 @@
 from PySide6.QtWidgets import QAbstractItemView, QHeaderView, QTableWidget, QTableWidgetItem
 
-from cube.notation import NOTATION_TABLE, SLICES
+from cube.notation import BIG_CUBE_TABLE, NOTATION_TABLE, SLICES
 
 
 def make_notation_table(size: int = 3) -> QTableWidget:
-    # a 2x2 has no slice moves to describe
+    # only a 3x3 has the M E S slices; a 4x4 has wide and inner-layer moves
     rows = [row for row in NOTATION_TABLE if size == 3 or row[0] not in tuple(SLICES)]
+    if size == 4:
+        rows += BIG_CUBE_TABLE
     t = QTableWidget(len(rows), 3)
     t.setHorizontalHeaderLabels(["Symbol", "Name", "Meaning"])
     t.verticalHeader().hide()

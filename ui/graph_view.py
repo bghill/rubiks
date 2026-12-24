@@ -43,11 +43,11 @@ class GraphView(QWidget):
         # edges; the rings being turned are drawn last, darker
         turning = None
         if self._move is not None:
-            turning = move_rotation(self._move)[:2]
+            turning = move_rotation(self._move, self.cube.size)[:2]
         rings = [(axis, layer) for axis in range(3) for layer in LAYERS[self.cube.size]]
 
         def lit(ring):
-            return turning is not None and ring[0] == turning[0] and turning[1] in (None, ring[1])
+            return turning is not None and ring[0] == turning[0] and ring[1] in turning[1]
 
         p.setBrush(Qt.NoBrush)
         for ring in sorted(rings, key=lit):
@@ -57,7 +57,7 @@ class GraphView(QWidget):
             p.drawEllipse(screen(CENTERS[axis]), unit * RADII[self.cube.size][layer], unit * RADII[self.cube.size][layer])
 
         # vertices
-        radius = unit * 0.11
+        radius = unit * (0.085 if self.cube.size == 4 else 0.11)
         p.setPen(QPen(QColor("#202020"), max(1.0, unit * 0.022)))
         for pos, normal, colour in self.cube.stickers():
             slot = (pos, normal)
@@ -68,11 +68,15 @@ class GraphView(QWidget):
 
         # face letters in the middle of each cluster
         font = QFont(self.font())
-        font.setPixelSize(max(8, int(radius * 1.3)))
+        font.setPixelSize(max(8, int(unit * 0.143)))
         font.setBold(True)
         p.setFont(font)
-        p.setPen(QColor(0, 0, 0, 150))
         for normal, face in NORMAL_TO_FACE.items():
             c = screen(face_center(self.cube.size, normal))
+            if self.cube.size == 4:  # the stickers crowd the letter, so back it
+                p.setPen(Qt.NoPen)
+                p.setBrush(QColor(255, 255, 255, 220))
+                p.drawEllipse(c, radius, radius)
+            p.setPen(QColor(0, 0, 0, 150))
             p.drawText(QPointF(c.x() - p.fontMetrics().horizontalAdvance(face) / 2,
                                c.y() + p.fontMetrics().capHeight() / 2), face)

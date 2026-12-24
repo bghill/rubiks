@@ -1,7 +1,7 @@
 """Planar layout of the sticker graph. Pure geometry, no Qt.
 
-There is one circle per layer: three concentric circles for each axis on a 3x3
-(nine in all), two on a 2x2 (six, leaving out the middle radius).
+There is one circle per layer: for each axis, two concentric circles on a 2x2,
+three on a 3x3 and four on a 4x4.
 Every sticker position lies in two layers, so it is drawn where those two circles
 cross. Two circles cross twice, giving the two opposite faces. A turn carries the
 stickers of a layer along its circle. Coordinates are unitless with y up.
@@ -21,11 +21,12 @@ Slot = tuple[Vec, Vec]  # (cubie position, sticker normal)
 CENTERS: tuple[Point, ...] = tuple(
     (math.cos(math.radians(a)), math.sin(math.radians(a))) for a in (330, 90, 210)
 )
-# A 2x2 has no layer 0, but that radius still marks the middle of its clusters.
+# A 2x2 and 4x4 have no layer 0, but that radius still marks the middle of their clusters.
 # Its two rings sit closer together so that each face reads as one cluster.
 RADII = {
     3: {1: 1.3, 0: 1.6, -1: 1.9},
     2: {1: 1.45, 0: 1.6, -1: 1.75},
+    4: {3: 1.3, 1: 1.5, 0: 1.6, -1: 1.7, -3: 1.9},
 }
 
 
@@ -54,7 +55,7 @@ def _all_slots(size: int) -> list[Slot]:
         for u in LAYERS[size]:
             for v in LAYERS[size]:
                 free = iter((u, v))
-                slots.append((tuple(c if c else next(free) for c in n), n))
+                slots.append((tuple(c * LAYERS[size][-1] if c else next(free) for c in n), n))
     return slots
 
 
@@ -83,12 +84,12 @@ def _track(size: int, axis: int, layer: int, on_face: bool) -> tuple[Point, int]
     """(centre, direction) of travel for a +1 quarter turn; direction +1 is anticlockwise.
 
     Stickers either follow the layer's ring (12 positions) or, when they are on the
-    turning face itself, circle that face's centre (8 positions). A 2x2 has 8 and 4.
+    turning face itself, circle that face's centre (8 positions). A 2x2 has 8 and 4, a 4x4 16 and 16.
     """
     points = positions(size)
     center = CENTERS[axis]
     if on_face:
-        unit = tuple(layer if i == axis else 0 for i in range(3))
+        unit = tuple((1 if layer > 0 else -1) if i == axis else 0 for i in range(3))
         center = face_center(size, unit)
     slots = [
         s for s in points
@@ -101,10 +102,10 @@ def _track(size: int, axis: int, layer: int, on_face: bool) -> tuple[Point, int]
 
 def moving_position(size: int, slot: Slot, move: Move, t: float) -> Point:
     """Where to draw the sticker that ends up in `slot`, a fraction t through `move`."""
-    axis, layer, quarters = move_rotation(move)
+    axis, layers, quarters = move_rotation(move, size)
     pos, normal = slot
     points = positions(size)
-    if t >= 1 or (layer is not None and pos[axis] != layer):
+    if t >= 1 or pos[axis] not in layers:
         return points[slot]
     on_face = bool(normal[axis])
     if on_face and sum(map(abs, pos)) == 1:  # a face centre spins in place

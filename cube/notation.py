@@ -7,9 +7,12 @@ from dataclasses import dataclass
 FACES = "UDLRFB"
 SLICES = "MES"
 ROTATIONS = "xyz"
-ALL_SYMBOLS = FACES + SLICES + ROTATIONS
+# 4x4 only: "Rw" turns the two layers on a side together, "2R" just the inner one.
+WIDE = tuple(f + "w" for f in FACES)
+INNER = tuple("2" + f for f in FACES)
+ALL_SYMBOLS = (*FACES, *SLICES, *ROTATIONS, *WIDE, *INNER)
 
-_TOKEN = re.compile(r"([UDLRFBMESxyz])(2'|'2|2|')?")
+_TOKEN = re.compile(r"(2[UDLRFB]|[UDLRFB]w?|[MESxyz])(2'|'2|2|')?")
 
 
 @dataclass(frozen=True)
@@ -64,4 +67,10 @@ NOTATION_TABLE = [
     ("x", "Rotate x", "Rotate the whole cube like R"),
     ("y", "Rotate y", "Rotate the whole cube like U"),
     ("z", "Rotate z", "Rotate the whole cube like F"),
+]
+
+# Extra rows for the 4x4.
+BIG_CUBE_TABLE = [
+    ("Xw", "Wide", "A letter followed by w turns that face and the layer behind it together (e.g. Rw)"),
+    ("2X", "Inner", "2 before a letter turns only the second layer in from that face (e.g. 2R)"),
 ]
