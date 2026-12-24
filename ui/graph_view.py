@@ -1,15 +1,15 @@
-"""Sticker graph: 54 stickers on the nine layer rings, clustered by face."""
+"""Sticker graph: the stickers on the layer rings, clustered by face."""
 from PySide6.QtCore import QPointF, Qt
 from PySide6.QtGui import QColor, QFont, QPainter, QPen
 from PySide6.QtWidgets import QWidget
 
-from cube.graph import CENTERS, POSITIONS, RADII, moving_position
-from cube.model import Cube, NORMAL_TO_FACE, move_rotation
+from cube.graph import CENTERS, RADII, face_center, moving_position, positions
+from cube.model import Cube, LAYERS, NORMAL_TO_FACE, move_rotation
 from cube.notation import Move
 from .colors import STICKER_COLORS
 
 # Bounding box of the rings in layout units.
-_R = max(RADII.values())
+_R = max(max(radii.values()) for radii in RADII.values())
 LEFT = min(x for x, _ in CENTERS) - _R
 RIGHT = max(x for x, _ in CENTERS) + _R
 BOTTOM = min(y for _, y in CENTERS) - _R
@@ -44,7 +44,7 @@ class GraphView(QWidget):
         turning = None
         if self._move is not None:
             turning = move_rotation(self._move)[:2]
-        rings = [(axis, layer) for axis in range(3) for layer in RADII]
+        rings = [(axis, layer) for axis in range(3) for layer in LAYERS[self.cube.size]]
 
         def lit(ring):
             return turning is not None and ring[0] == turning[0] and turning[1] in (None, ring[1])
@@ -54,24 +54,25 @@ class GraphView(QWidget):
             axis, layer = ring
             colour = QColor("#303030" if lit(ring) else "#a8acb4")
             p.setPen(QPen(colour, max(1.0, unit * (0.045 if lit(ring) else 0.025))))
-            p.drawEllipse(screen(CENTERS[axis]), unit * RADII[layer], unit * RADII[layer])
+            p.drawEllipse(screen(CENTERS[axis]), unit * RADII[self.cube.size][layer], unit * RADII[self.cube.size][layer])
 
         # vertices
         radius = unit * 0.11
         p.setPen(QPen(QColor("#202020"), max(1.0, unit * 0.022)))
         for pos, normal, colour in self.cube.stickers():
             slot = (pos, normal)
-            pt = moving_position(slot, self._move, self._t) if self._move else POSITIONS[slot]
+            pt = (moving_position(self.cube.size, slot, self._move, self._t) if self._move
+                  else positions(self.cube.size)[slot])
             p.setBrush(STICKER_COLORS[colour])
             p.drawEllipse(screen(pt), radius, radius)
 
-        # face letters on the centre position of each cluster
+        # face letters in the middle of each cluster
         font = QFont(self.font())
         font.setPixelSize(max(8, int(radius * 1.3)))
         font.setBold(True)
         p.setFont(font)
         p.setPen(QColor(0, 0, 0, 150))
         for normal, face in NORMAL_TO_FACE.items():
-            c = screen(POSITIONS[normal, normal])
+            c = screen(face_center(self.cube.size, normal))
             p.drawText(QPointF(c.x() - p.fontMetrics().horizontalAdvance(face) / 2,
                                c.y() + p.fontMetrics().capHeight() / 2), face)

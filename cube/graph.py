@@ -1,6 +1,7 @@
 """Planar layout of the sticker graph. Pure geometry, no Qt.
 
-There are nine circles, one per layer: three concentric circles for each axis.
+There is one circle per layer: three concentric circles for each axis on a 3x3
+(nine in all), two on a 2x2 (six, leaving out the middle radius).
 Every sticker position lies in two layers, so it is drawn where those two circles
 cross. Two circles cross twice, giving the two opposite faces. A turn carries the
 stickers of a layer along its circle. Coordinates are unitless with y up.
@@ -10,28 +11,33 @@ from __future__ import annotations
 import math
 from functools import lru_cache
 
-from .model import FACE_NORMALS, Vec, mat_vec, move_rotation, quarter_matrix
+from .model import FACE_NORMALS, LAYERS, Vec, mat_vec, move_rotation, quarter_matrix
 from .notation import Move
 
 Point = tuple[float, float]
 Slot = tuple[Vec, Vec]  # (cubie position, sticker normal)
 
-# Centre of each axis's circles (x, y, z), and the radius for each layer.
+# Centre of each axis's circles (x, y, z), and the radius for each layer by cube size.
 CENTERS: tuple[Point, ...] = tuple(
     (math.cos(math.radians(a)), math.sin(math.radians(a))) for a in (330, 90, 210)
 )
-RADII = {1: 1.3, 0: 1.6, -1: 1.9}
+# A 2x2 has no layer 0, but that radius still marks the middle of its clusters.
+# Its two rings sit closer together so that each face reads as one cluster.
+RADII = {
+    3: {1: 1.3, 0: 1.6, -1: 1.9},
+    2: {1: 1.45, 0: 1.6, -1: 1.75},
+}
 
 
 def _axis_of(normal: Vec) -> int:
     return next(i for i in range(3) if normal[i])
 
 
-def _position(pos: Vec, normal: Vec) -> Point:
+def _position(size: int, pos: Vec, normal: Vec) -> Point:
     face_axis = _axis_of(normal)
     a, b = (i for i in range(3) if i != face_axis)
     (ax, ay), (bx, by) = CENTERS[a], CENTERS[b]
-    ra, rb = RADII[pos[a]], RADII[pos[b]]
+    ra, rb = RADII[size][pos[a]], RADII[size][pos[b]]
     d = math.hypot(bx - ax, by - ay)
     along = (ra * ra - rb * rb + d * d) / (2 * d)
     across = math.sqrt(ra * ra - along * along)
@@ -42,18 +48,25 @@ def _position(pos: Vec, normal: Vec) -> Point:
     return pick(crossings, key=lambda p: math.dist(p, CENTERS[face_axis]))
 
 
-def _all_slots() -> list[Slot]:
+def _all_slots(size: int) -> list[Slot]:
     slots = []
     for n in FACE_NORMALS.values():
-        for u in (-1, 0, 1):
-            for v in (-1, 0, 1):
+        for u in LAYERS[size]:
+            for v in LAYERS[size]:
                 free = iter((u, v))
                 slots.append((tuple(c if c else next(free) for c in n), n))
     return slots
 
 
-# Where each of the 54 sticker positions is drawn.
-POSITIONS: dict[Slot, Point] = {slot: _position(*slot) for slot in _all_slots()}
+@lru_cache(maxsize=None)
+def positions(size: int) -> dict[Slot, Point]:
+    """Where each sticker position of a size x size cube is drawn."""
+    return {slot: _position(size, *slot) for slot in _all_slots(size)}
+
+
+def face_center(size: int, normal: Vec) -> Point:
+    """Middle of a face's cluster (the centre sticker's position on a 3x3)."""
+    return _position(size, normal, normal)
 
 
 def _turn(slot: Slot, axis: int, quarters: int) -> Slot:
@@ -66,42 +79,44 @@ def _angle(p: Point, center: Point) -> float:
 
 
 @lru_cache(maxsize=None)
-def _track(axis: int, layer: int, on_face: bool) -> tuple[Point, int]:
+def _track(size: int, axis: int, layer: int, on_face: bool) -> tuple[Point, int]:
     """(centre, direction) of travel for a +1 quarter turn; direction +1 is anticlockwise.
 
     Stickers either follow the layer's ring (12 positions) or, when they are on the
-    turning face itself, circle that face's centre sticker (8 positions).
+    turning face itself, circle that face's centre (8 positions). A 2x2 has 8 and 4.
     """
+    points = positions(size)
     center = CENTERS[axis]
     if on_face:
         unit = tuple(layer if i == axis else 0 for i in range(3))
-        center = POSITIONS[unit, unit]
+        center = face_center(size, unit)
     slots = [
-        s for s in POSITIONS
-        if s[0][axis] == layer and bool(s[1][axis]) == on_face and POSITIONS[s] != center
+        s for s in points
+        if s[0][axis] == layer and bool(s[1][axis]) == on_face and points[s] != center
     ]
-    slots.sort(key=lambda s: _angle(POSITIONS[s], center))
+    slots.sort(key=lambda s: _angle(points[s], center))
     step = slots.index(_turn(slots[0], axis, 1))
     return center, 1 if step <= len(slots) / 2 else -1
 
 
-def moving_position(slot: Slot, move: Move, t: float) -> Point:
+def moving_position(size: int, slot: Slot, move: Move, t: float) -> Point:
     """Where to draw the sticker that ends up in `slot`, a fraction t through `move`."""
     axis, layer, quarters = move_rotation(move)
     pos, normal = slot
+    points = positions(size)
     if t >= 1 or (layer is not None and pos[axis] != layer):
-        return POSITIONS[slot]
+        return points[slot]
     on_face = bool(normal[axis])
     if on_face and sum(map(abs, pos)) == 1:  # a face centre spins in place
-        return POSITIONS[slot]
-    center, direction = _track(axis, pos[axis], on_face)
+        return points[slot]
+    center, direction = _track(size, axis, pos[axis], on_face)
     step = 1 if quarters > 0 else -1
     remaining = (1 - max(t, 0.0)) * abs(quarters)
     whole = min(int(remaining), abs(quarters) - 1)
     end = _turn(slot, axis, -step * whole)
     start = _turn(end, axis, -step)
     f = 1 - (remaining - whole)  # progress from start to end
-    p0, p1 = POSITIONS[start], POSITIONS[end]
+    p0, p1 = points[start], points[end]
     way = direction * step
     a0 = _angle(p0, center)
     sweep = (way * (_angle(p1, center) - a0)) % math.tau

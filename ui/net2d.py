@@ -20,22 +20,30 @@ class NetView(QWidget):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
         p.fillRect(self.rect(), self.palette().window())
-        cell = min(self.width() / 12.4, self.height() / 9.4)
-        ox = (self.width() - cell * 12.4) / 2 + cell * 0.2
-        oy = (self.height() - cell * 9.4) / 2 + cell * 0.2
+        size = self.cube.size
+        third = min(self.width() / 12.4, self.height() / 9.4)  # a face is 3 of these wide
+        ox = (self.width() - third * 12.4) / 2 + third * 0.2
+        oy = (self.height() - third * 9.4) / 2 + third * 0.2
+        cell = third * 3 / size  # one sticker
         grids = self.cube.facelets()
-        p.setPen(QPen(QColor("#202020"), max(1.0, cell / 14)))
+        p.setPen(QPen(QColor("#202020"), max(1.0, third / 14)))
         font = QFont(self.font())
-        font.setPixelSize(max(8, int(cell * 0.45)))
+        font.setPixelSize(max(8, int(third * 0.45)))
         font.setBold(True)
         for face, (fc, fr) in LAYOUT.items():
-            for r in range(3):
-                for c in range(3):
-                    rect = QRectF(ox + (fc * 3 + c) * cell, oy + (fr * 3 + r) * cell, cell, cell)
+            for r in range(size):
+                for c in range(size):
+                    rect = QRectF(ox + (fc * size + c) * cell, oy + (fr * size + r) * cell, cell, cell)
                     p.setBrush(STICKER_COLORS[grids[face][r][c]])
                     p.drawRect(rect)
-                    if r == 1 and c == 1:
-                        p.setFont(font)
-                        p.setPen(QColor(0, 0, 0, 150))
-                        p.drawText(rect, Qt.AlignCenter, face)
-                        p.setPen(QPen(QColor("#202020"), max(1.0, cell / 14)))
+            # face letter in the middle of the face
+            middle = QRectF(ox + fc * 3 * third, oy + fr * 3 * third, 3 * third, 3 * third).center()
+            badge = QRectF(middle.x() - third * 0.4, middle.y() - third * 0.4, third * 0.8, third * 0.8)
+            if size % 2 == 0:  # no centre sticker: keep the letter clear of the grid lines
+                p.setPen(Qt.NoPen)
+                p.setBrush(QColor(255, 255, 255, 210))
+                p.drawEllipse(badge)
+            p.setFont(font)
+            p.setPen(QColor(0, 0, 0, 150))
+            p.drawText(badge, Qt.AlignCenter, face)
+            p.setPen(QPen(QColor("#202020"), max(1.0, third / 14)))

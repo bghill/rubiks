@@ -96,3 +96,37 @@ def test_undoing_move_cancels_both():
     s.perform(Move("F", 2))
     s.perform(Move("F", 2))
     assert s.moves == [] and s.cube.is_solved()
+
+
+def run2(text):
+    c = Cube(2)
+    c.apply_all(parse(text))
+    return c
+
+
+def test_2x2_has_24_stickers():
+    c = Cube(2)
+    assert len(c.cubies) == 8 and len(list(c.stickers())) == 24 and c.is_solved()
+
+
+@pytest.mark.parametrize("f", "UDLRFBxyz")
+def test_2x2_turns_match_3x3_corners(f):
+    for text in (f, f"{f}'", f"{f}2", f"R U {f}"):
+        big = run(text).facelets()
+        corners = {face: [[g[0][0], g[0][2]], [g[2][0], g[2][2]]] for face, g in big.items()}
+        assert run2(text).facelets() == corners
+
+
+def test_2x2_rejects_slices_without_losing_history():
+    s = Session(2)
+    s.perform(Move("R"))
+    s.perform(Move("U"))
+    s.step_back()
+    with pytest.raises(ValueError):
+        s.perform(Move("M"))
+    assert s.moves == [Move("R"), Move("U")] and s.cursor == 1
+
+
+def test_unsupported_size():
+    with pytest.raises(ValueError):
+        Cube(4)

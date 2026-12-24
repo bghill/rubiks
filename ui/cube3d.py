@@ -118,6 +118,9 @@ class CubeView(QWidget):
             anim_axis, anim_layer = axis, layer
         items = []
         self._hits = []
+        # The whole cube is 3 units wide at either size.
+        edge = 3 / self.cube.size
+        spacing = edge * (self.cube.size - 1) / 2  # cubie centre per unit of position
         for ci, c in enumerate(self.cube.cubies):
             turning = A is not None and (anim_layer is None or c.pos[anim_axis] == anim_layer)
             sticker_normals = {n: col for n, col in c.stickers}
@@ -126,9 +129,9 @@ class CubeView(QWidget):
                 t1, t2 = [UNITS[i] for i in range(3) if i != ax]
 
                 def corner(a, b, h, lift=0.0):
-                    local = tuple((0.5 + lift) * e[i] + a * h * t1[i] + b * h * t2[i] for i in range(3))
+                    local = tuple(edge * ((0.5 + lift) * e[i] + a * h * t1[i] + b * h * t2[i]) for i in range(3))
                     w = fmul(c.rot, local)
-                    w = tuple(c.pos[i] + w[i] for i in range(3))
+                    w = tuple(spacing * c.pos[i] + w[i] for i in range(3))
                     if turning:
                         w = fmul(A, w)
                     return fmul(V, w)
@@ -221,7 +224,8 @@ class CubeView(QWidget):
 
     def keyPressEvent(self, ev):
         for symbol in MOVE_SPEC:
-            if ev.key() == getattr(Qt, "Key_" + symbol.upper()) and not self.animating:
+            if (ev.key() == getattr(Qt, "Key_" + symbol.upper()) and not self.animating
+                    and self.cube.supports(Move(symbol))):
                 prime = bool(ev.modifiers() & Qt.ShiftModifier)
                 self.userMove.emit(Move(symbol, -1 if prime else 1))
                 return

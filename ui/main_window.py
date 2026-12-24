@@ -14,10 +14,10 @@ from .notation_table import make_notation_table
 
 
 class MainWindow(QMainWindow):
-    def __init__(self):
+    def __init__(self, size: int = 3):
         super().__init__()
-        self.setWindowTitle("Rubik's Cube Visualizer")
-        self.session = Session()
+        self.setWindowTitle("Rubik's Cube Visualizer" + ("" if size == 3 else f" ({size}x{size})"))
+        self.session = Session(size)
         self.pending: deque[Move] = deque()
         self.playing = False
         self.fast = False
@@ -77,14 +77,15 @@ class MainWindow(QMainWindow):
         lay.addWidget(self.input)
         lay.addLayout(actions)
         lay.addWidget(self.status)
+        keys = "U D L R F B M E S x y z" if size == 3 else "U D L R F B x y z"
         hint = QLabel("Drag a sticker to turn a layer · drag background or right-drag to orbit · "
-                      "wheel zooms · keys U D L R F B M E S x y z (Shift = prime)")
+                      f"wheel zooms · keys {keys} (Shift = prime)")
         hint.setWordWrap(True)
         lay.addWidget(hint)
 
         tabs = QTabWidget()
         tabs.addTab(moves_tab, "Moves")
-        tabs.addTab(make_notation_table(), "Notation")
+        tabs.addTab(make_notation_table(size), "Notation")
 
         split = QSplitter()
         split.addWidget(views)
@@ -153,6 +154,8 @@ class MainWindow(QMainWindow):
     def run_input(self):
         try:
             moves = parse(self.input.text())
+            for move in moves:
+                self.session.cube.check(move)
         except ValueError as e:
             self.status.setText(str(e))
             return

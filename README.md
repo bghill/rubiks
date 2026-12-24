@@ -33,8 +33,12 @@ theory problems.
 ```sh
 git clone https://github.com/bghill/rubiks.git
 cd rubiks
-uv run python main.py
+uv run python main.py           # 3x3 cube (default)
+uv run python main.py --size 2  # 2x2 cube
 ```
+
+On the 2x2 there are no middle layers, so `M E S` moves are not available and
+the sticker graph has 24 stickers on six rings.
 
 `uv` installs the dependencies on the first run.
 

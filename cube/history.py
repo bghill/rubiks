@@ -8,8 +8,8 @@ from .notation import Move
 class Session:
     """Owns the cube and the move list. cursor = number of moves currently applied."""
 
-    def __init__(self):
-        self.cube = Cube()
+    def __init__(self, size: int = 3):
+        self.cube = Cube(size)
         self.moves: list[Move] = []
         self.cursor = 0
 
@@ -29,6 +29,7 @@ class Session:
         If the move undoes the previous move, that move is removed from the list
         instead of recording the new one. Returns True if the move was recorded.
         """
+        self.cube.check(move)  # before the move list is touched
         del self.moves[self.cursor:]
         if self.moves and self.moves[-1].inverse == move:
             self.moves.pop()

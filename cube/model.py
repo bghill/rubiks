@@ -1,17 +1,20 @@
 """Cube state. Pure logic, no Qt.
 
 Coordinates: x = right, y = up, z = towards the viewer (front). Each of the 26
-cubies has an integer position in {-1,0,1}^3 and an integer rotation matrix.
+cubies of a 3x3 (8 of a 2x2) has an integer position in {-1,0,1}^3 ({-1,1}^3) and an integer rotation matrix.
 Each sticker is a (home normal, colour) pair carried by its cubie.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from .notation import Move
+from .notation import Move, SLICES
 
 Vec = tuple[int, int, int]
 Mat = tuple[Vec, Vec, Vec]
+
+# Supported cube sizes and the coordinate each of their layers sits at.
+LAYERS: dict[int, tuple[int, ...]] = {2: (-1, 1), 3: (-1, 0, 1)}
 
 IDENTITY: Mat = ((1, 0, 0), (0, 1, 0), (0, 0, 1))
 
@@ -78,11 +81,14 @@ class Cubie:
 
 
 class Cube:
-    def __init__(self):
+    def __init__(self, size: int = 3):
+        if size not in LAYERS:
+            raise ValueError(f"unsupported cube size: {size!r}")
+        self.size = size
         self.cubies: list[Cubie] = []
-        for x in (-1, 0, 1):
-            for y in (-1, 0, 1):
-                for z in (-1, 0, 1):
+        for x in LAYERS[size]:
+            for y in LAYERS[size]:
+                for z in LAYERS[size]:
                     if (x, y, z) == (0, 0, 0):
                         continue
                     c = Cubie((x, y, z), (x, y, z))
@@ -97,7 +103,7 @@ class Cube:
             c.pos, c.rot = c.home, IDENTITY
 
     def copy(self) -> "Cube":
-        new = Cube()
+        new = Cube(self.size)
         for a, b in zip(self.cubies, new.cubies):
             b.pos, b.rot = a.pos, a.rot
         return new
@@ -106,7 +112,16 @@ class Cube:
         axis, layer, _ = move_rotation(move)
         return [c for c in self.cubies if c.in_layer(axis, layer)]
 
+    def supports(self, move: Move) -> bool:
+        """A 2x2 has no middle layers, so no slice moves."""
+        return self.size == 3 or move.face not in SLICES
+
+    def check(self, move: Move) -> None:
+        if not self.supports(move):
+            raise ValueError(f"{move} is not possible on a {self.size}x{self.size} cube")
+
     def apply(self, move: Move) -> None:
+        self.check(move)
         axis, layer, quarters = move_rotation(move)
         r = quarter_matrix(axis, quarters)
         for c in self.cubies:
@@ -125,17 +140,22 @@ class Cube:
                 yield c.pos, mat_vec(c.rot, n), colour
 
     def facelets(self) -> dict[str, list[list[str]]]:
-        """3x3 grids of colour letters per face, oriented as in a standard cross net."""
-        grids = {f: [[""] * 3 for _ in range(3)] for f in FACE_NORMALS}
+        """size x size grids of colour letters per face, oriented as in a standard cross net."""
+        n_cells = self.size
+        grids = {f: [[""] * n_cells for _ in range(n_cells)] for f in FACE_NORMALS}
+
+        def index(v: int) -> int:  # coordinate -1..1 to row or column number
+            return (v + 1) * (n_cells - 1) // 2
+
         for (x, y, z), n, colour in self.stickers():
             face = NORMAL_TO_FACE[n]
-            if face == "U":   row, col = z + 1, x + 1
-            elif face == "D": row, col = 1 - z, x + 1
-            elif face == "F": row, col = 1 - y, x + 1
-            elif face == "B": row, col = 1 - y, 1 - x
-            elif face == "R": row, col = 1 - y, 1 - z
-            else:             row, col = 1 - y, z + 1
-            grids[face][row][col] = colour
+            if face == "U":   row, col = z, x
+            elif face == "D": row, col = -z, x
+            elif face == "F": row, col = -y, x
+            elif face == "B": row, col = -y, -x
+            elif face == "R": row, col = -y, -z
+            else:             row, col = -y, z
+            grids[face][index(row)][index(col)] = colour
         return grids
 
     def is_solved(self) -> bool:
