@@ -31,8 +31,8 @@ theory problems.
 ## Run
 
 ```sh
-git clone <repository-url>
-cd <repository-directory>
+git clone https://github.com/bghill/rubiks.git
+cd rubiks
 uv run python main.py
 ```
 
