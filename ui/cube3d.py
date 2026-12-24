@@ -38,6 +38,7 @@ def cross(a, b):
 class CubeView(QWidget):
     userMove = Signal(object)   # a Move requested by mouse/keyboard
     animationFinished = Signal()
+    motionChanged = Signal(object, float)  # (Move or None, progress 0..1)
 
     def __init__(self, cube: Cube):
         super().__init__()
@@ -70,6 +71,7 @@ class CubeView(QWidget):
         if self._anim_move is not None:
             self._anim.stop()
             self._anim_move = None
+            self.motionChanged.emit(None, 1.0)
             self.update()
 
     def animate(self, move: Move, duration_ms: int):
@@ -80,16 +82,20 @@ class CubeView(QWidget):
             self.animationFinished.emit()
             return
         self._anim_move, self._anim_t = move, 0.0
+        self.motionChanged.emit(move, 0.0)
         self._anim.setDuration(duration_ms)
         self._anim.start()
 
     def _on_anim_value(self, v):
         self._anim_t = float(v)
+        if self._anim_move is not None:
+            self.motionChanged.emit(self._anim_move, self._anim_t)
         self.update()
 
     def _on_anim_finished(self):
         if self._anim_move is not None:
             self._anim_move = None
+            self.motionChanged.emit(None, 1.0)
             self.update()
             self.animationFinished.emit()
 

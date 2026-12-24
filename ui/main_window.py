@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (QHBoxLayout, QLabel, QLineEdit, QListWidget, QMai
 from cube.history import Session
 from cube.notation import Move, parse
 from .cube3d import CubeView
+from .graph_view import GraphView
 from .net2d import NetView
 from .notation_table import make_notation_table
 
@@ -23,14 +24,19 @@ class MainWindow(QMainWindow):
 
         self.view = CubeView(self.session.cube)
         self.net = NetView(self.session.cube)
+        self.graph = GraphView(self.session.cube)
+        self.view.motionChanged.connect(self.graph.set_motion)
         self.view.userMove.connect(self.do_user_move)
         self.view.animationFinished.connect(lambda: QTimer.singleShot(0, self._pump))
 
         views = QSplitter(Qt.Vertical)
         views.addWidget(self.view)
         views.addWidget(self.net)
+        views.addWidget(self.graph)
         views.setStretchFactor(0, 3)
         views.setStretchFactor(1, 2)
+        views.setStretchFactor(2, 3)
+        views.setSizes([340, 220, 340])
 
         # right panel: transport + move list + input, and a notation tab
         self.list = QListWidget()
@@ -87,7 +93,7 @@ class MainWindow(QMainWindow):
         split.setStretchFactor(1, 1)
         split.setSizes([720, 380])
         self.setCentralWidget(split)
-        self.resize(1100, 760)
+        self.resize(1100, 920)
         self.refresh()
 
     # -- helpers -------------------------------------------------------------
@@ -109,6 +115,7 @@ class MainWindow(QMainWindow):
         self.list.setCurrentRow(s.cursor)
         self.list.blockSignals(False)
         self.net.update()
+        self.graph.update()
         self.view.update()
         self.status.setText(f"Move {s.cursor} of {len(s.moves)}" + (" — solved" if s.cube.is_solved() else ""))
         self.b_play.setText("⏸ Pause" if self.playing else "▶ Play")

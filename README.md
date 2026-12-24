@@ -2,7 +2,7 @@
 
 A small desktop app for thinking about Rubik's Cubes, built with PySide6.
 
-![The app showing the 3D cube, the flat net and the move list](docs/screenshot.png)
+![The app showing the 3D cube, the flat net, the sticker graph and the move list](docs/screenshot.png)
 
 ## Why
 I personally like creating Rubik's solver algorithms without looking up what others
@@ -16,6 +16,9 @@ theory problems.
 
 - 3D cube view with animated turns, orbiting and zoom
 - Flat net showing all six faces at once
+- Sticker graph: the 54 stickers clustered by face, joined by the nine rings
+  they travel along, animated with each turn (layout inspired by Nathaniel
+  Cherian's [Rubik's Cube State Graph](https://www.nathanielc.com/sketches/rubiks-state-graph/))
 - Recorded move list: rewind, step, replay, or click a move to jump to that state
 - Standard notation input (for example `R U R' U' F2`), with a reference tab
 - Random 20-move scramble
